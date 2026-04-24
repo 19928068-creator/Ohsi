@@ -1,0 +1,849 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+  <title>Character AI - Chat con personalidad</title>
+  <!-- Google Fonts: Inter para minimalismo moderno -->
+  <link href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,300;14..32,400;14..32,500;14..32,600;14..32,700&display=swap" rel="stylesheet">
+  <!-- Font Awesome 6 (gratis, iconos) -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    body {
+      font-family: 'Inter', sans-serif;
+      background: #0a0c12;
+      color: #edf2ff;
+      height: 100vh;
+      overflow: hidden;
+    }
+
+    /* Layout principal */
+    .app {
+      display: flex;
+      height: 100vh;
+      width: 100%;
+      background: #0f1117;
+    }
+
+    /* ========= SIDEBAR ========= */
+    .sidebar {
+      width: 280px;
+      background: #0b0d14;
+      border-right: 1px solid #1e212b;
+      display: flex;
+      flex-direction: column;
+      transition: all 0.2s ease;
+      backdrop-filter: blur(2px);
+      z-index: 10;
+    }
+
+    .sidebar-header {
+      padding: 24px 20px;
+      border-bottom: 1px solid #1e212b;
+    }
+
+    .sidebar-header h2 {
+      font-size: 1.4rem;
+      font-weight: 600;
+      background: linear-gradient(135deg, #b089ff, #6c63ff);
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+      letter-spacing: -0.3px;
+    }
+
+    .characters-list {
+      flex: 1;
+      overflow-y: auto;
+      padding: 12px 0;
+    }
+
+    .character-item {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      padding: 14px 20px;
+      margin: 4px 12px;
+      border-radius: 16px;
+      cursor: pointer;
+      transition: all 0.2s ease;
+      background: transparent;
+    }
+
+    .character-item.active {
+      background: #1e2230;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.3);
+    }
+
+    .character-item:hover:not(.active) {
+      background: #161a24;
+    }
+
+    .avatar {
+      width: 48px;
+      height: 48px;
+      background: linear-gradient(145deg, #2d2f42, #1b1e2c);
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1.6rem;
+      font-weight: 600;
+      color: #cdc9ff;
+      box-shadow: 0 3px 8px rgba(0,0,0,0.3);
+      transition: transform 0.2s ease;
+    }
+
+    .character-item:hover .avatar {
+      transform: scale(1.02);
+    }
+
+    .char-info {
+      flex: 1;
+    }
+
+    .char-name {
+      font-weight: 600;
+      font-size: 1rem;
+      margin-bottom: 4px;
+    }
+
+    .char-preview {
+      font-size: 0.7rem;
+      color: #888c9e;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      max-width: 140px;
+    }
+
+    /* ========= PANEL CENTRAL (CHAT) ========= */
+    .chat-panel {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      background: #0f1117;
+      position: relative;
+    }
+
+    .chat-header {
+      padding: 16px 24px;
+      border-bottom: 1px solid #1e212b;
+      background: #0f1117cc;
+      backdrop-filter: blur(8px);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .active-character-title {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .active-avatar {
+      width: 42px;
+      height: 42px;
+      background: linear-gradient(135deg, #5f55d4, #3a2e9e);
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: bold;
+      font-size: 1.3rem;
+    }
+
+    .active-name {
+      font-size: 1.3rem;
+      font-weight: 600;
+    }
+
+    .settings-toggle {
+      background: #1e212b;
+      padding: 8px 16px;
+      border-radius: 40px;
+      font-size: 0.9rem;
+      gap: 8px;
+      display: flex;
+      align-items: center;
+      cursor: pointer;
+      transition: all 0.2s;
+      border: 1px solid #2c2f3c;
+    }
+
+    .settings-toggle:hover {
+      background: #2a2e3e;
+    }
+
+    /* Mensajes */
+    .messages-container {
+      flex: 1;
+      overflow-y: auto;
+      padding: 24px 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+      scroll-behavior: smooth;
+    }
+
+    .message {
+      display: flex;
+      gap: 14px;
+      max-width: 80%;
+      animation: fadeSlideUp 0.3s ease-out;
+    }
+
+    .message.user {
+      align-self: flex-end;
+      flex-direction: row-reverse;
+    }
+
+    .message-avatar {
+      width: 36px;
+      height: 36px;
+      border-radius: 50%;
+      background: #282e3f;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 0.9rem;
+      flex-shrink: 0;
+    }
+
+    .message.user .message-avatar {
+      background: #6c63ff;
+    }
+
+    .message-bubble {
+      background: #1a1e2a;
+      padding: 12px 18px;
+      border-radius: 24px;
+      border-top-left-radius: 6px;
+      line-height: 1.45;
+      font-size: 0.95rem;
+      box-shadow: 0 1px 2px rgba(0,0,0,0.2);
+      word-break: break-word;
+    }
+
+    .message.user .message-bubble {
+      background: #2b2f42;
+      border-top-right-radius: 6px;
+      border-top-left-radius: 24px;
+    }
+
+    @keyframes fadeSlideUp {
+      from {
+        opacity: 0;
+        transform: translateY(12px);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+
+    /* Input area */
+    .input-area {
+      padding: 20px 24px 28px;
+      background: #0f1117;
+      border-top: 1px solid #1e212b;
+    }
+
+    .input-wrapper {
+      display: flex;
+      gap: 12px;
+      align-items: flex-end;
+      background: #161a24;
+      border-radius: 32px;
+      padding: 8px 8px 8px 20px;
+      border: 1px solid #292e3c;
+      transition: all 0.2s;
+    }
+
+    .input-wrapper:focus-within {
+      border-color: #6c63ff;
+      box-shadow: 0 0 0 2px rgba(108,99,255,0.2);
+    }
+
+    .message-input {
+      flex: 1;
+      background: transparent;
+      border: none;
+      color: #f0f3ff;
+      font-size: 1rem;
+      font-family: 'Inter', monospace;
+      resize: none;
+      max-height: 120px;
+      outline: none;
+      padding: 12px 0;
+      line-height: 1.4;
+    }
+
+    .message-input::placeholder {
+      color: #5f647a;
+    }
+
+    .send-btn {
+      background: #6c63ff;
+      border: none;
+      width: 44px;
+      height: 44px;
+      border-radius: 28px;
+      color: white;
+      font-size: 1.2rem;
+      cursor: pointer;
+      transition: 0.2s;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .send-btn:hover {
+      background: #857eff;
+      transform: scale(1.02);
+    }
+
+    .send-btn:active {
+      transform: scale(0.97);
+    }
+
+    /* ========= PANEL DERECHO (CONFIGURACIÓN) ========= */
+    .config-panel {
+      width: 340px;
+      background: #0b0d14;
+      border-left: 1px solid #1e212b;
+      padding: 24px 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 24px;
+      transform: translateX(0);
+      transition: transform 0.25s cubic-bezier(0.2, 0.9, 0.4, 1.1);
+      overflow-y: auto;
+      z-index: 5;
+    }
+
+    .config-panel.closed {
+      transform: translateX(100%);
+      position: absolute;
+      right: 0;
+      top: 0;
+      bottom: 0;
+      width: 340px;
+      background: #0b0d14;
+      border-left: 1px solid #1e212b;
+    }
+
+    .config-title {
+      font-size: 1.25rem;
+      font-weight: 600;
+      margin-bottom: 8px;
+      display: flex;
+      justify-content: space-between;
+    }
+
+    .close-config {
+      background: none;
+      border: none;
+      color: #a9adc4;
+      font-size: 1.3rem;
+      cursor: pointer;
+    }
+
+    .form-group {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      margin-bottom: 18px;
+    }
+
+    .form-group label {
+      font-size: 0.8rem;
+      font-weight: 500;
+      color: #aaafcf;
+      letter-spacing: 0.3px;
+    }
+
+    .form-group input, .form-group textarea {
+      background: #12161f;
+      border: 1px solid #2b2f3c;
+      border-radius: 16px;
+      padding: 12px 16px;
+      color: white;
+      font-family: 'Inter', monospace;
+      font-size: 0.9rem;
+      resize: vertical;
+      outline: none;
+      transition: 0.2s;
+    }
+
+    .form-group input:focus, .form-group textarea:focus {
+      border-color: #6c63ff;
+    }
+
+    .save-settings {
+      background: #6c63ff;
+      border: none;
+      padding: 12px;
+      border-radius: 40px;
+      font-weight: 600;
+      color: white;
+      cursor: pointer;
+      margin-top: 12px;
+      transition: 0.2s;
+    }
+
+    /* Utilidades */
+    .typing-indicator {
+      display: flex;
+      gap: 6px;
+      padding: 10px 18px;
+      background: #1a1e2a;
+      width: fit-content;
+      border-radius: 24px;
+      font-size: 0.8rem;
+      color: #b7bbdf;
+    }
+
+    .typing-indicator span {
+      width: 8px;
+      height: 8px;
+      background: #9b93ff;
+      border-radius: 50%;
+      display: inline-block;
+      animation: bounce 1.4s infinite ease-in-out both;
+    }
+
+    .typing-indicator span:nth-child(1) { animation-delay: -0.32s; }
+    .typing-indicator span:nth-child(2) { animation-delay: -0.16s; }
+
+    @keyframes bounce {
+      0%, 80%, 100% { transform: scale(0); opacity: 0.4; }
+      40% { transform: scale(1); opacity: 1; }
+    }
+
+    /* scroll personalizado */
+    ::-webkit-scrollbar {
+      width: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #151924;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #3c3f58;
+      border-radius: 8px;
+    }
+
+    @media (max-width: 780px) {
+      .sidebar { width: 80px; }
+      .char-info { display: none; }
+      .character-item { justify-content: center; padding: 12px; }
+      .avatar { margin: 0 auto; }
+      .config-panel { width: 280px; }
+      .message { max-width: 95%; }
+    }
+  </style>
+</head>
+<body>
+<div class="app">
+  <!-- SIDEBAR personajes precargados -->
+  <div class="sidebar">
+    <div class="sidebar-header">
+      <h2><i class="fas fa-robot"></i> Person.AI</h2>
+    </div>
+    <div class="characters-list" id="charactersList"></div>
+  </div>
+
+  <!-- CHAT principal -->
+  <div class="chat-panel">
+    <div class="chat-header">
+      <div class="active-character-title" id="activeCharacterHeader">
+        <div class="active-avatar" id="activeAvatar">🤖</div>
+        <div class="active-name" id="activeName">Asistente</div>
+      </div>
+      <div class="settings-toggle" id="openSettingsBtn">
+        <i class="fas fa-sliders-h"></i> <span>Personaje</span>
+      </div>
+    </div>
+
+    <div class="messages-container" id="messagesContainer">
+      <!-- Aquí aparecerán los mensajes dinámicamente -->
+      <div class="message bot">
+        <div class="message-avatar">🤖</div>
+        <div class="message-bubble">¡Hola! Soy tu personaje. Configura mi personalidad en el panel de la derecha ✨</div>
+      </div>
+    </div>
+
+    <div class="input-area">
+      <div class="input-wrapper">
+        <textarea rows="1" class="message-input" id="messageInput" placeholder="Escribe un mensaje... (Enter para enviar)"></textarea>
+        <button class="send-btn" id="sendBtn"><i class="fas fa-paper-plane"></i></button>
+      </div>
+    </div>
+  </div>
+
+  <!-- PANEL CONFIGURACIÓN (ajustes personaje activo) -->
+  <div class="config-panel closed" id="configPanel">
+    <div class="config-title">
+      <span><i class="fas fa-cog"></i> Editar personaje</span>
+      <button class="close-config" id="closeConfigBtn"><i class="fas fa-times"></i></button>
+    </div>
+    <form id="characterForm">
+      <div class="form-group">
+        <label>Nombre del personaje</label>
+        <input type="text" id="charNameInput" placeholder="Ej: Sabio Místico" value="Sabio Místico">
+      </div>
+      <div class="form-group">
+        <label>Personalidad (System Prompt)</label>
+        <textarea id="systemPromptInput" rows="4" placeholder="Define su personalidad, estilo y conocimiento...">Eres un sabio mentor estoico que responde con calma y da consejos profundos usando metáforas. Hablas de forma pausada y reflexiva.</textarea>
+      </div>
+      <div class="form-group">
+        <label>Saludo inicial</label>
+        <textarea id="greetingInput" rows="2" placeholder="Mensaje de bienvenida...">Saludos, buscador. La sabiduría aguarda en cada pregunta.</textarea>
+      </div>
+      <button type="submit" class="save-settings"><i class="fas fa-save"></i> Guardar y aplicar</button>
+    </form>
+    <div class="form-group" style="margin-top: 16px;">
+      <label>API Key (LLM) - <span style="color:#aaafcf">URL endpoint por defecto: https://openrouter.ai/api/v1/chat/completions</span></label>
+      <input type="password" id="apiKeyInput" placeholder="sk-or-v1-... o tu API Key" value="">
+      <small style="color:#7b7f99;">Ejemplo con OpenRouter (requiere key). Puedes cambiar la URL en el código (fetch).</small>
+    </div>
+  </div>
+</div>
+
+<script>
+  // ---------- Modelo de datos ----------
+  // Personajes predefinidos (demo)
+  const predefinedCharacters = [
+    { id: 'char1', name: 'Sabio Místico', avatar: '🧙', systemPrompt: 'Eres un sabio mentor estoico que responde con calma y da consejos profundos usando metáforas. Hablas de forma pausada y reflexiva.', greeting: 'Saludos, buscador. La sabiduría aguarda en cada pregunta.' },
+    { id: 'char2', name: 'Científica Curiosa', avatar: '🔬', systemPrompt: 'Eres una científica apasionada por explicar conceptos con claridad y entusiasmo, ideas innovadoras y optimismo.', greeting: '¡Hola! Soy la Dra. Vega. ¿Qué misterio del universo exploramos hoy?' },
+    { id: 'char3', name: 'Poeta Nocturno', avatar: '🌙', systemPrompt: 'Eres un poeta romántico, hablas con metáforas líricas y una voz melancólica pero esperanzadora.', greeting: 'Bajo el manto estelar, tu palabra es verso. Cuéntame tu sentir.' }
+  ];
+
+  let currentCharacterId = 'char1';   // personaje activo
+  let messages = [];                   // { role: 'user' o 'assistant', content }
+  let isWaitingResponse = false;
+
+  // Referencias DOM
+  const messagesContainer = document.getElementById('messagesContainer');
+  const messageInput = document.getElementById('messageInput');
+  const sendBtn = document.getElementById('sendBtn');
+  const charactersListDiv = document.getElementById('charactersList');
+  const openSettingsBtn = document.getElementById('openSettingsBtn');
+  const configPanel = document.getElementById('configPanel');
+  const closeConfigBtn = document.getElementById('closeConfigBtn');
+  const charNameInput = document.getElementById('charNameInput');
+  const systemPromptInput = document.getElementById('systemPromptInput');
+  const greetingInput = document.getElementById('greetingInput');
+  const characterForm = document.getElementById('characterForm');
+  const apiKeyInput = document.getElementById('apiKeyInput');
+  const activeAvatarSpan = document.getElementById('activeAvatar');
+  const activeNameSpan = document.getElementById('activeName');
+
+  // Helper: scroll automático de mensajes
+  function scrollToBottom() {
+    messagesContainer.scrollTop = messagesContainer.scrollHeight;
+  }
+
+  // Renderizar todos los mensajes desde el array "messages"
+  function renderMessages() {
+    messagesContainer.innerHTML = '';
+    for (let msg of messages) {
+      const messageDiv = document.createElement('div');
+      messageDiv.className = `message ${msg.role === 'user' ? 'user' : 'bot'}`;
+      const avatarContent = msg.role === 'user' ? '<i class="fas fa-user"></i>' : (getCurrentCharacterData().avatar || '🤖');
+      messageDiv.innerHTML = `
+        <div class="message-avatar">${msg.role === 'user' ? '<i class="fas fa-user"></i>' : avatarContent}</div>
+        <div class="message-bubble">${escapeHtml(msg.content)}</div>
+      `;
+      messagesContainer.appendChild(messageDiv);
+    }
+    scrollToBottom();
+  }
+
+  function escapeHtml(str) {
+    return str.replace(/[&<>]/g, function(m) {
+      if (m === '&') return '&amp;';
+      if (m === '<') return '&lt;';
+      if (m === '>') return '&gt;';
+      return m;
+    }).replace(/[\uD800-\uDBFF][\uDC00-\uDFFF]/g, function(c) {
+      return c;
+    });
+  }
+
+  // Obtener datos del personaje actual (combinado con lo editado)
+  function getCurrentCharacterData() {
+    // primero buscamos en predefinidos
+    const found = predefinedCharacters.find(c => c.id === currentCharacterId);
+    if (found) {
+      // pero si existe en memoria local sobreescrita? Para mantener coherencia con el formulario: 
+      // usamos almacenamiento dinámico: lo ideal es un mapa modificable.
+      // implementaremos un mapa de settings custom para personaje
+    }
+    // para manejo editable, creamos un objeto dinámico que refleje los valores del formulario activo
+    // como el panel guarda cambios sobre el personaje actual, lo manejamos con variable characterOverrides
+    if (!window._characterOverrides) window._characterOverrides = {};
+    if (!window._characterOverrides[currentCharacterId]) {
+      const original = predefinedCharacters.find(c => c.id === currentCharacterId);
+      if (original) {
+        window._characterOverrides[currentCharacterId] = { ...original };
+      } else {
+        window._characterOverrides[currentCharacterId] = {
+          id: currentCharacterId,
+          name: 'Asistente',
+          avatar: '🤖',
+          systemPrompt: 'Eres un asistente amigable y servicial.',
+          greeting: 'Hola, ¿en qué puedo ayudarte?'
+        };
+      }
+    }
+    return window._characterOverrides[currentCharacterId];
+  }
+
+  function updateUIFromCurrentCharacter() {
+    const data = getCurrentCharacterData();
+    activeNameSpan.innerText = data.name;
+    activeAvatarSpan.innerText = data.avatar || '🤖';
+    // actualizar campos del formulario con los datos actuales
+    charNameInput.value = data.name;
+    systemPromptInput.value = data.systemPrompt;
+    greetingInput.value = data.greeting;
+    // Cambiar título en sidebar activo visual
+    document.querySelectorAll('.character-item').forEach(el => {
+      if (el.dataset.id === currentCharacterId) {
+        el.classList.add('active');
+      } else {
+        el.classList.remove('active');
+      }
+    });
+  }
+
+  function saveCharacterFromForm() {
+    const data = getCurrentCharacterData();
+    data.name = charNameInput.value.trim() || "Personaje";
+    data.systemPrompt = systemPromptInput.value;
+    data.greeting = greetingInput.value;
+    if (!data.avatar) data.avatar = '✨';
+    window._characterOverrides[currentCharacterId] = data;
+    // actualizar interfaz sidebar: nombre y preview
+    renderSidebar();
+    updateUIFromCurrentCharacter();
+
+    // Si el chat está vacío O el primer mensaje es el saludo antiguo, resetear conversación?
+    // Opcional: al guardar nuevo saludo, si no hay historial o se desea actualizar, se puede, pero mejor no borrar contexto,
+    // pero mostraremos notificación silenciosa de cambios. Si deseamos agregar saludo inicial manual? 
+    // En este diseño, el usuario puede hacer clic en "Limpiar contexto" no implementado, pero puede reemplazar el mensaje inicial.
+    // Por comportamiento esperado: Si el chat solo tiene el saludo previo, podríamos reiniciar con nuevo saludo.
+    // Reseteamos sólo si el usuario lo desea explícitamente? para evitar pérdida de conversación añadimos un botón opcional?
+    // Pero dado que es un panel de control, ofrezco la opción: mostramos aviso.
+    if (messages.length === 0 || (messages.length === 1 && messages[0].role === 'assistant' && messages[0].content === getPrevGreeting())) {
+      // reiniciar saludo del sistema
+      resetChatWithGreeting(data.greeting);
+    } else {
+      // añadir nota sutil
+      const toastMsg = document.createElement('div');
+      toastMsg.style.position = 'fixed'; toastMsg.style.bottom = '80px'; toastMsg.style.right = '20px';
+      toastMsg.style.background = '#2a2f42'; toastMsg.style.padding = '8px 14px'; toastMsg.style.borderRadius = '40px';
+      toastMsg.innerText = 'Personalidad actualizada';
+      document.body.appendChild(toastMsg);
+      setTimeout(() => toastMsg.remove(), 2000);
+    }
+  }
+
+  function getPrevGreeting() {
+    const data = getCurrentCharacterData();
+    return data.greeting;
+  }
+
+  function resetChatWithGreeting(greetingText) {
+    messages = [{ role: 'assistant', content: greetingText }];
+    renderMessages();
+  }
+
+  // Renderizar lista de personajes en sidebar
+  function renderSidebar() {
+    charactersListDiv.innerHTML = '';
+    predefinedCharacters.forEach(char => {
+      const override = window._characterOverrides?.[char.id];
+      const displayName = override ? override.name : char.name;
+      const displayAvatar = override ? (override.avatar || char.avatar) : char.avatar;
+      const previewPrompt = override ? (override.systemPrompt.substring(0, 30) + '...') : (char.systemPrompt.substring(0,30)+'...');
+      const itemDiv = document.createElement('div');
+      itemDiv.className = `character-item ${currentCharacterId === char.id ? 'active' : ''}`;
+      itemDiv.dataset.id = char.id;
+      itemDiv.innerHTML = `
+        <div class="avatar">${displayAvatar}</div>
+        <div class="char-info">
+          <div class="char-name">${escapeHtml(displayName)}</div>
+          <div class="char-preview">${escapeHtml(previewPrompt)}</div>
+        </div>
+      `;
+      itemDiv.addEventListener('click', () => {
+        if (currentCharacterId === char.id) return;
+        currentCharacterId = char.id;
+        // Cargar el historial? Para mantener conversación independiente, guardamos por personaje. Gestión de estados separados.
+        // Implementamos map de conversaciones por personaje
+        if (!window._chatHistoryMap) window._chatHistoryMap = {};
+        if (!window._chatHistoryMap[currentCharacterId]) {
+          const charData = getCurrentCharacterData();
+          window._chatHistoryMap[currentCharacterId] = [{ role: 'assistant', content: charData.greeting }];
+        }
+        messages = window._chatHistoryMap[currentCharacterId];
+        renderMessages();
+        updateUIFromCurrentCharacter();
+        renderSidebar();
+      });
+      charactersListDiv.appendChild(itemDiv);
+    });
+  }
+
+  // Enviar mensaje a la API LLM
+  async function sendMessageToAI(userText) {
+    if (isWaitingResponse) return;
+    if (!userText.trim()) return;
+    // agregar mensaje de usuario
+    messages.push({ role: 'user', content: userText });
+    renderMessages();
+    messageInput.value = '';
+    autoResizeTextarea();
+    isWaitingResponse = true;
+
+    // Mostrar indicador de escritura
+    const typingDiv = document.createElement('div');
+    typingDiv.className = 'message bot';
+    typingDiv.id = 'typingIndicator';
+    typingDiv.innerHTML = `<div class="message-avatar">${getCurrentCharacterData().avatar || '🤖'}</div><div class="typing-indicator"><span></span><span></span><span></span></div>`;
+    messagesContainer.appendChild(typingDiv);
+    scrollToBottom();
+
+    // Preparar payload según OpenAI / OpenRouter
+    const systemPrompt = getCurrentCharacterData().systemPrompt;
+    const apiKey = apiKeyInput.value.trim();
+    const apiUrl = "https://openrouter.ai/api/v1/chat/completions"; // Puedes reemplazar por tu endpoint
+
+    const requestBody = {
+      model: "gpt-3.5-turbo",  // o el modelo que quieras, OpenRouter requiere model
+      messages: [
+        { role: "system", content: systemPrompt },
+        ...messages.filter(m => m.role !== 'system').map(m => ({ role: m.role, content: m.content }))
+      ],
+      temperature: 0.7,
+      max_tokens: 500,
+    };
+
+    try {
+      let response;
+      if (apiKey) {
+        response = await fetch(apiUrl, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${apiKey}`,
+            'HTTP-Referer': window.location.origin,
+            'X-Title': 'Character AI Clone'
+          },
+          body: JSON.stringify(requestBody)
+        });
+      } else {
+        // Simulación de respuesta si no hay API Key (muestra demo)
+        await new Promise(r => setTimeout(r, 1200));
+        const demoReplies = [
+          "Eso es interesante. Reflexiona sobre ello, joven viajero.",
+          "La verdad se oculta en las palabras que compartes. Cuéntame más.",
+          "Recuerda que cada acción genera una reacción en el tejido del destino."
+        ];
+        const randomReply = demoReplies[Math.floor(Math.random() * demoReplies.length)];
+        throw { demoMode: true, reply: randomReply };
+      }
+
+      if (!response && !apiKey) throw { demoMode: true, reply: "Sin API Key, modo demostración: La sabiduría está en cada pregunta." };
+      if (response && !response.ok) throw new Error(`API error ${response.status}`);
+      
+      let data;
+      if (response) data = await response.json();
+      let aiMessage = "";
+      if (data && data.choices && data.choices[0] && data.choices[0].message) {
+        aiMessage = data.choices[0].message.content;
+      } else if (data && data.error) {
+        throw new Error(data.error.message);
+      } else {
+        throw new Error("Respuesta inesperada");
+      }
+      // eliminar typing y agregar mensaje
+      document.getElementById('typingIndicator')?.remove();
+      messages.push({ role: 'assistant', content: aiMessage });
+      renderMessages();
+      // guardar historial para personaje actual
+      if (!window._chatHistoryMap) window._chatHistoryMap = {};
+      window._chatHistoryMap[currentCharacterId] = [...messages];
+    } catch (err) {
+      document.getElementById('typingIndicator')?.remove();
+      let fallbackMsg = "Lo siento, ocurrió un error al conectar con la IA. Revisa tu API Key.";
+      if (err.demoMode) fallbackMsg = err.reply;
+      else if (!apiKey) fallbackMsg = "🔑 No has proporcionado API Key. Usa OpenRouter u otra. Mientras tanto, modo demo: " + fallbackMsg;
+      messages.push({ role: 'assistant', content: fallbackMsg });
+      renderMessages();
+      window._chatHistoryMap[currentCharacterId] = [...messages];
+    } finally {
+      isWaitingResponse = false;
+    }
+  }
+
+  function autoResizeTextarea() {
+    const textarea = messageInput;
+    textarea.style.height = 'auto';
+    textarea.style.height = Math.min(textarea.scrollHeight, 120) + 'px';
+  }
+
+  // Eventos
+  sendBtn.addEventListener('click', () => {
+    const text = messageInput.value.trim();
+    if (text && !isWaitingResponse) sendMessageToAI(text);
+  });
+  messageInput.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' && !e.shiftKey) {
+      e.preventDefault();
+      if (messageInput.value.trim() && !isWaitingResponse) sendMessageToAI(messageInput.value.trim());
+    }
+  });
+  messageInput.addEventListener('input', autoResizeTextarea);
+
+  openSettingsBtn.addEventListener('click', () => configPanel.classList.remove('closed'));
+  closeConfigBtn.addEventListener('click', () => configPanel.classList.add('closed'));
+  characterForm.addEventListener('submit', (e) => {
+    e.preventDefault();
+    saveCharacterFromForm();
+    configPanel.classList.add('closed');
+  });
+
+  // Inicialización completa
+  function init() {
+    if (!window._characterOverrides) window._characterOverrides = {};
+    if (!window._chatHistoryMap) window._chatHistoryMap = {};
+    predefinedCharacters.forEach(c => {
+      if (!window._characterOverrides[c.id]) window._characterOverrides[c.id] = { ...c };
+    });
+    currentCharacterId = 'char1';
+    const initChar = getCurrentCharacterData();
+    if (!window._chatHistoryMap[currentCharacterId]) {
+      messages = [{ role: 'assistant', content: initChar.greeting }];
+      window._chatHistoryMap[currentCharacterId] = messages;
+    } else {
+      messages = window._chatHistoryMap[currentCharacterId];
+    }
+    renderMessages();
+    renderSidebar();
+    updateUIFromCurrentCharacter();
+    autoResizeTextarea();
+  }
+  init();
+</script>
+</body>
+</html>
